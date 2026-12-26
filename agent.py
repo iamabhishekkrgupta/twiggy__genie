@@ -86,7 +86,7 @@ def run_agent_turn(user: dict, history: list[dict], message: str):
     contents = [types.Content(role=m["role"], parts=[types.Part.from_text(text=m["text"])]) for m in history]
     contents.append(types.Content(role="user", parts=[types.Part.from_text(text=message)]))
 
-        models_to_try = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
+    models_to_try = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
     response = None
     last_err = None
 
