@@ -122,13 +122,59 @@ def seed_from_json(conn):
     conn.commit()
     print(f"Seeded {len(restaurants)} restaurants and {len(dishes)} dishes.")
 
+# def create_user_with_token(diet="nonveg", allergens=None, city="Bengaluru", budget=500, email=None, password="pass"):
+#     conn = get_db()
+#     uid = str(uuid.uuid4())
+#     token = f"twg_{uuid.uuid4().hex}"
+#     email = email or f"eval_{uid[:8]}@twiggy.ai"
+#     conn.execute(
+#         "INSERT INTO users (id, email, password, token, city, diet, allergens, budget) VALUES (?,?,?,?,?,?,?,?)",
+#         (uid, email, password, token, city, diet, json.dumps(allergens or []), budget)
+#     )
+#     conn.commit()
+#     conn.close()
+#     return {"user_id": uid, "token": token}
+
+# def get_user_by_token(token: str):
+#     conn = get_db()
+#     row = conn.execute("SELECT * FROM users WHERE token = ?", (token,)).fetchone()
+#     conn.close()
+#     return dict(row) if row else None
+import base64, hmac, hashlib
+
+_TOKEN_SECRET = (os.environ.get("TOKEN_SECRET") or os.environ.get("GEMINI_API_KEY") or "twiggy-dev-secret").encode("utf-8")
+
+def _sign_payload(payload: dict) -> str:
+    raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    sig = hmac.new(_TOKEN_SECRET, b64.encode("ascii"), hashlib.sha256).hexdigest()[:24]
+    return f"twg_{b64}.{sig}"
+
+def _verify_token(token: str):
+    if not token or not token.startswith("twg_") or "." not in token:
+        return None
+    body, sig = token[4:].split(".", 1)
+    expected = hmac.new(_TOKEN_SECRET, body.encode("ascii"), hashlib.sha256).hexdigest()[:24]
+    if not hmac.compare_digest(expected, sig):
+        return None
+    padded = body + "=" * (-len(body) % 4)
+    return json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+
 def create_user_with_token(diet="nonveg", allergens=None, city="Bengaluru", budget=500, email=None, password="pass"):
     conn = get_db()
     uid = str(uuid.uuid4())
-    token = f"twg_{uuid.uuid4().hex}"
     email = email or f"eval_{uid[:8]}@twiggy.ai"
+    payload = {
+        "uid": uid,
+        "email": email,
+        "city": city,
+        "diet": diet,
+        "allergens": allergens or [],
+        "budget": budget,
+    }
+    token = _sign_payload(payload)
     conn.execute(
-        "INSERT INTO users (id, email, password, token, city, diet, allergens, budget) VALUES (?,?,?,?,?,?,?,?)",
+        "INSERT OR IGNORE INTO users (id, email, password, token, city, diet, allergens, budget) VALUES (?,?,?,?,?,?,?,?)",
         (uid, email, password, token, city, diet, json.dumps(allergens or []), budget)
     )
     conn.commit()
@@ -137,6 +183,30 @@ def create_user_with_token(diet="nonveg", allergens=None, city="Bengaluru", budg
 
 def get_user_by_token(token: str):
     conn = get_db()
+    row = conn.execute("SELECT * FROM users WHERE token = ?", (token,)).fetchone()
+    if row:
+        conn.close()
+        return dict(row)
+
+    payload = _verify_token(token)
+    if not payload:
+        conn.close()
+        return None
+
+    conn.execute(
+        "INSERT OR IGNORE INTO users (id, email, password, token, city, diet, allergens, budget) VALUES (?,?,?,?,?,?,?,?)",
+        (
+            payload["uid"],
+            payload["email"],
+            "pass",
+            token,
+            payload.get("city", "Bengaluru"),
+            payload.get("diet", "nonveg"),
+            json.dumps(payload.get("allergens", [])),
+            payload.get("budget", 500),
+        )
+    )
+    conn.commit()
     row = conn.execute("SELECT * FROM users WHERE token = ?", (token,)).fetchone()
     conn.close()
     return dict(row) if row else None
