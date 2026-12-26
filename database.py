@@ -1,7 +1,15 @@
-import sqlite3, json, uuid, os
+import sqlite3, json, uuid, os, shutil
 
-DB_PATH = "twiggy.db"
-DATA_DIR = "data"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+
+if os.environ.get("VERCEL"):
+    DB_PATH = "/tmp/twiggy.db"
+    bundled_db = os.path.join(BASE_DIR, "twiggy.db")
+    if os.path.exists(bundled_db) and not os.path.exists(DB_PATH):
+        shutil.copyfile(bundled_db, DB_PATH)
+else:
+    DB_PATH = os.path.join(BASE_DIR, "twiggy.db")
 
 def get_db():
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
