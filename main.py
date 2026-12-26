@@ -5,6 +5,7 @@ import json
 import math
 import re
 import secrets
+import os
 
 from fastapi import FastAPI, Request, HTTPException, Depends
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -33,8 +34,10 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory="static"), name="static")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+STATIC_DIR = os.path.join(BASE_DIR, "static")
 
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 # In-memory chat histories keyed by user_id
 CHAT_SESSIONS: dict[str, list] = {}
 
@@ -346,7 +349,7 @@ def cancel_user_order(order_id: str, user: dict = Depends(auth_user)):
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    with open("static/index.html", encoding="utf-8") as f:
+    with open(os.path.join(STATIC_DIR, "index.html"), encoding="utf-8") as f:
         return f.read()
 
 
