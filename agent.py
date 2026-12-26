@@ -4,11 +4,16 @@ from google.genai import types
 from google.genai.errors import ServerError
 import commerce
 
+_client = None
+
 def _get_client():
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise ValueError("GEMINI_API_KEY environment variable is not set.")
-    return genai.Client(api_key=api_key)
+    global _client
+    if _client is None:
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            raise ValueError("GEMINI_API_KEY environment variable is not set.")
+        _client = genai.Client(api_key=api_key)
+    return _client
 
 SYSTEM_PROMPT = """You are Genie, Twiggy's food ordering assistant.
 Rules:
