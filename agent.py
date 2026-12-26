@@ -4,7 +4,11 @@ from google.genai import types
 from google.genai.errors import ServerError
 import commerce
 
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+def _get_client():
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY environment variable is not set.")
+    return genai.Client(api_key=api_key)
 
 SYSTEM_PROMPT = """You are Genie, Twiggy's food ordering assistant.
 Rules:
@@ -84,7 +88,7 @@ def run_agent_turn(user: dict, history: list[dict], message: str):
     for attempt in range(3):
         model_name = models_to_try[attempt % len(models_to_try)]
         try:
-            response = client.models.generate_content(
+            response = _get_client().models.generate_content(
                 model=model_name,
                 contents=contents,
                 config=types.GenerateContentConfig(
